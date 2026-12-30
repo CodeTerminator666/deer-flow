@@ -82,6 +82,11 @@ Local `read_file` and `download_file` accept only regular files. They reject
 named pipes without waiting for a writer. `write_file(append=True)` can append
 to a named pipe.
 
+When appending to a local script, DeerFlow keeps earlier path translations
+only for complete writes that still fit in the same file's existing prefix.
+If an editor replaces the file, reads and downloads preserve the replacement's
+literal paths and restore virtual paths in the new append.
+
 For Docker development and production, service startup follows the configured
 sandbox mode, including when the `sandbox:` header or `use` field has a trailing
 YAML comment. With `AioSandboxProvider`, an omitted `provisioner_url`, an empty

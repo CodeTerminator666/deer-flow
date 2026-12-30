@@ -816,14 +816,15 @@ class LocalSandbox(Sandbox):
 
     @staticmethod
     def _descriptor_identity(fileobj) -> tuple[int, int] | None:
-        """Identity of an open file's descriptor, or ``None`` when unavailable.
+        """Identity of an open regular file, or ``None`` when unavailable.
 
         File-like test doubles (``io.BytesIO``) have no OS file descriptor;
         ``fileno()`` then raises and no recorded range can be verified, so
         nothing is restored.
         """
         try:
-            return LocalSandbox._stat_identity(os.fstat(fileobj.fileno()))
+            info = os.fstat(fileobj.fileno())
+            return LocalSandbox._stat_identity(info) if stat.S_ISREG(info.st_mode) else None
         except (OSError, ValueError, AttributeError, TypeError):
             return None
 
@@ -835,12 +836,21 @@ class LocalSandbox(Sandbox):
         except OSError:
             return None
 
-    def _remember_agent_written_revision(self, resolved_path: str, ranges: tuple[_TranslatedRange, ...]) -> None:
-        identity = self._agent_written_identity(resolved_path)
+    def _remember_agent_written_revision(self, resolved_path: str, identity: tuple[int, int] | None, offset: int, data: bytes) -> None:
         if identity is None:
             self._agent_written_paths.pop(resolved_path, None)
-        else:
-            self._agent_written_paths[resolved_path] = _AgentWrittenRevision(identity, ranges)
+            return
+
+        # An editor may have replaced or truncated the script between writes.
+        # Only complete writes in the same file's surviving prefix can carry over.
+        previous = self._agent_written_paths.get(resolved_path)
+        ranges: tuple[_TranslatedRange, ...] = ()
+        if offset and previous is not None and previous.identity == identity:
+            ranges = previous.ranges
+            if ranges and ranges[-1].end > offset:
+                ranges = tuple(rng for rng in ranges if rng.end <= offset)
+        current = _TranslatedRange(offset, offset + len(data), hashlib.sha256(data).digest())
+        self._agent_written_paths[resolved_path] = _AgentWrittenRevision(identity, ranges + (current,))
 
     def _verified_translated_ranges(
         self,
@@ -1586,7 +1596,7 @@ class LocalSandbox(Sandbox):
             translate_paths = _content_path_translation_applies(path, content, append=append, resolved_path=resolved_path)
             resolved_content = self._resolve_paths_in_content(content) if translate_paths else content
             encoded_content = resolved_content.encode("utf-8")
-            track_write = translate_paths
+            range_offset = 0
             if append:
                 with open(resolved_path, "a", encoding="utf-8", newline="") as f:
                     # The append lands at the end of the file; the offset turns it
@@ -1594,31 +1604,19 @@ class LocalSandbox(Sandbox):
                     # FIFO and device destinations have no addressable offset and
                     # can never be read back through this sandbox, so they stay
                     # untracked (``tell`` also raises on them).
-                    track_write = track_write and stat.S_ISREG(os.fstat(f.fileno()).st_mode)
-                    range_offset = f.tell() if track_write else 0
+                    identity = self._descriptor_identity(f) if translate_paths else None
+                    if identity is not None:
+                        range_offset = f.tell()
                     f.write(resolved_content)
             elif sys.platform in {"darwin", "linux"}:
                 _publish_file_revision(resolved_path, resolved_content)
-                range_offset = 0
+                identity = self._agent_written_identity(resolved_path) if translate_paths else None
             else:
                 # Keep in-place writes and ACLs, but encode before opening truncates the file.
                 with open(resolved_path, "wb") as f:
-                    track_write = track_write and stat.S_ISREG(os.fstat(f.fileno()).st_mode)
+                    identity = self._descriptor_identity(f) if translate_paths else None
                     f.write(encoded_content)
-                range_offset = 0
-            # Record the translated byte range and its fingerprint so reads restore
-            # only the bytes this sandbox rewrote. An append keeps the previously
-            # recorded ranges, so its content verification survives alongside the
-            # new one (review P2). Verbatim writes (documents, data, configs) are
-            # not tracked at all, so their literal bytes are never rewritten on
-            # the way back (review P2).
-            if track_write:
-                previous = self._agent_written_paths.get(resolved_path)
-                ranges = previous.ranges if append and previous is not None else ()
-                ranges = ranges + (_TranslatedRange(range_offset, range_offset + len(encoded_content), hashlib.sha256(encoded_content).digest()),)
-                self._remember_agent_written_revision(resolved_path, ranges)
-            else:
-                self._agent_written_paths.pop(resolved_path, None)
+            self._remember_agent_written_revision(resolved_path, identity, range_offset, encoded_content)
         except OSError as e:
             # Re-raise with the original path for clearer error messages, hiding internal resolved paths
             raise type(e)(e.errno, e.strerror, path) from None

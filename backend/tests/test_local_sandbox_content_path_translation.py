@@ -274,6 +274,47 @@ def test_append_tracked_file_same_size_mtime_preserved_rewrite_is_verbatim(tmp_p
     assert sandbox.download_file(virtual) == replacement
 
 
+def test_append_after_replacement_only_restores_the_new_write(tmp_path):
+    sandbox = _sandbox(tmp_path)
+    virtual = "/mnt/user-data/workspace/run.sh"
+    sandbox.write_file(virtual, "# v1\n")
+    sandbox.write_file(virtual, "cd /mnt/user-data/workspace\n", append=True)
+    target = tmp_path / "workspace" / "run.sh"
+
+    # An editor saves a new file, leaving the second line byte-for-byte intact.
+    replacement = target.with_suffix(".tmp")
+    prefix = target.read_bytes().replace(b"# v1", b"# v2")
+    replacement.write_bytes(prefix)
+    replacement.replace(target)
+    assert sandbox.download_file(virtual) == prefix
+
+    line = "cat /mnt/user-data/outputs/input.csv\n"
+    sandbox.write_file(virtual, line, append=True)
+    assert sandbox.read_file(virtual) == prefix.decode() + line
+    assert sandbox.download_file(virtual) == prefix + line.encode()
+
+
+def test_append_after_truncation_keeps_only_complete_prior_writes(tmp_path):
+    sandbox = _sandbox(tmp_path)
+    virtual = "/mnt/user-data/workspace/run.sh"
+    header = "cd /mnt/user-data/workspace\n"
+    sandbox.write_file(virtual, header)
+    target = tmp_path / "workspace" / "run.sh"
+    offset = target.stat().st_size
+    sandbox.write_file(virtual, "cat /mnt/user-data/outputs/input.csv\n", append=True)
+    tail = target.read_bytes()[offset:]
+
+    # Reusing the same bytes must not revive the removed line's translation.
+    with target.open("r+b") as stream:
+        stream.truncate(offset)
+    sandbox.write_file(virtual, "cat ", append=True)
+    with target.open("ab") as stream:
+        stream.write(tail.removeprefix(b"cat "))
+
+    assert sandbox.read_file(virtual) == header + tail.decode()
+    assert sandbox.download_file(virtual) == header.encode() + tail
+
+
 def test_read_file_slice_restores_on_the_read_descriptor_without_reopening(tmp_path, monkeypatch):
     """Review P2: a sliced read verifies the revision on its own descriptor.
 
