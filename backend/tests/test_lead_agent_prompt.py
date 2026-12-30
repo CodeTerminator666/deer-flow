@@ -107,6 +107,8 @@ def test_apply_prompt_template_includes_relative_path_guidance(monkeypatch):
     assert "`hello.txt`, `../uploads/data.csv`, and `../outputs/report.md`" in prompt
     assert "PowerPoint (.pptx)" in prompt
     assert "PPT, Excel" not in prompt
+    assert "converted Markdown versions (*.md) are available" not in prompt
+    assert "only use a Markdown copy if" in prompt
 
 
 def test_apply_prompt_template_uses_non_interactive_clarification_guidance(monkeypatch):

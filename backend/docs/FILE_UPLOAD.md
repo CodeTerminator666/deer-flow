@@ -170,15 +170,15 @@ The following files were uploaded in this message:
   Path: /mnt/user-data/uploads/document.pdf
 
 To work with these files:
-- Read from the file first — use the outline line numbers and `read_file` to locate relevant sections.
-- Use `grep` to search for keywords when you are not sure which section to look at.
+- Use `read_file` for text files. Apply outline line numbers to the corresponding text.
+- Use `grep` to search text files for keywords.
 - Use `glob` to find files by name pattern.
 </current_uploads>
 ```
 
 以前轮次上传的文件不会在每次请求中重复注入。Agent 可按需调用
 `list_uploaded_files` 查询历史上传（可选 `query` 按文件名子串过滤、
-`extensions` 按类型过滤；过滤发生在默认 20 条上限之前）。如果已知文件名，也可直接使用
+`extensions` 按类型过滤；过滤发生在默认 20 条上限之前）。如果已知文本文件的路径，也可直接使用
 `read_file` 或 `grep` 访问 `/mnt/user-data/uploads/` 下的文件。
 
 历史上传支持有界续页：`max_results` 默认 20、每页最多 100。
@@ -200,14 +200,13 @@ To work with these files:
 
 ### 使用上传的文件
 
-Agent 在沙箱中运行，使用虚拟路径访问文件。Agent 可以直接使用 `read_file` 工具读取上传的文件：
+Agent 使用虚拟路径访问上传文件。`read_file` 只适用于 UTF-8 文本。
+文档自动转换默认关闭。读取 PDF 或 Office 原件时，请使用支持相应格式的工具。
+仅在确认 Markdown 副本属于该文档后，才使用副本的实际路径。不要根据原件名推测路径。
 
 ```python
-# 读取原始 PDF（如果支持）
-read_file(path="/mnt/user-data/uploads/document.pdf")
-
-# 读取转换后的 Markdown（推荐）
-read_file(path="/mnt/user-data/uploads/document.md")
+# 直接读取用户上传的文本文件
+read_file(path="/mnt/user-data/uploads/notes.txt")
 ```
 
 **路径映射关系：**

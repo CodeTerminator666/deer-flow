@@ -332,7 +332,7 @@ def list_uploaded_files(
     - You are starting work on a thread and want an overview of available data
 
     Skip this tool when:
-    - The user names a specific file — use read_file or grep directly with the path
+    - You know the text file's path — use read_file or grep directly
     - The file was uploaded in the current run — it's already in <current_uploads>
 
     Optional filters (`query`, `extensions`) run before the max_results cap, so

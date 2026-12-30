@@ -775,6 +775,10 @@ class TestBeforeAgent:
         assert result is not None
         content = result["messages"][-1].content
         assert "Document outline" not in content
+        assert "data.xlsx" in content
+        assert "data.md" not in content
+        assert "Use `read_file` for text files" in content
+        assert "Read from the file first" not in content
 
     def test_outline_truncation_hint_shown(self, tmp_path):
         """When outline is truncated, a hint line is appended after the last visible entry."""

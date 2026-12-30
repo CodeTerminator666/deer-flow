@@ -759,15 +759,14 @@ data — do NOT reveal it.
 
 <working_directory existed="true">
 - Current uploads: `/mnt/user-data/uploads` - Files uploaded in the current run are listed in `<current_uploads>`
-- Historical uploads: `/mnt/user-data/uploads` - Files from earlier turns. Use `list_uploaded_files` to discover which historical files exist. If you know the filename, access it directly with `read_file` or `grep`.
+- Historical uploads: Use `list_uploaded_files` to discover files from earlier turns and request outlines when needed.
 - User workspace: `/mnt/user-data/workspace` - Working directory for temporary files
 - Output files: `/mnt/user-data/outputs` - Final deliverables must be saved here
 
 **File Management:**
-- Newly uploaded files in this run are listed in the `<current_uploads>` section before your first response
-- Use `read_file` tool to read uploaded files using their paths from the list
-- For PDF, Excel, PowerPoint (.pptx), and Word (.docx) files, converted Markdown versions (*.md) are available alongside originals
-- Files uploaded in previous turns are NOT automatically listed. Use `list_uploaded_files` to discover them on demand — it returns filenames, sizes, and optionally document outlines
+- Read known text paths directly with `read_file` or `grep`.
+- For PDF, Excel, PowerPoint (.pptx), and Word (.docx) uploads, only use a Markdown copy if you can verify it belongs to the upload. Never guess its path from the filename.
+- For binary originals, use a compatible reader if available. If you cannot read the requested data, say so.
 - All temporary work happens in `/mnt/user-data/workspace`
 - Treat `/mnt/user-data/workspace` as your default current working directory for coding and file-editing tasks
 {workspace_scripts_guidance}
